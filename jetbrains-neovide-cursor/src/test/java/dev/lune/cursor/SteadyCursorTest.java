@@ -30,6 +30,7 @@ final class SteadyCursorTest {
         @Override public Component getFocusOwner(){return focusOwner[0];}
       });
       CoreTest.check(content.isShowing() && content.isFocusOwner(),"fixture must provide visible focused content");
+      checkVimColorInheritance(editor,session);
       call(session,"synchronize");
       CoreTest.check(Boolean.TRUE.equals(call(session,"canAnimate")),"fixture must attach actual glass painter");
       AbstractPainter painter=IdeaSmokeTest.field(session,"painter");
@@ -119,6 +120,35 @@ final class SteadyCursorTest {
       KeyboardFocusManager.setCurrentKeyboardFocusManager(oldFocus);
       root.getLayeredPane().removeNotify();root.setContentPane(new JPanel());
     }
+  }
+  private static void checkVimColorInheritance(Editor editor,Object session) {
+    Caret caret=editor.getCaretModel().getPrimaryCaret();
+    var original=caret.getVisualAttributes();var state=CursorSettings.getInstance().getState();
+    boolean movingBlock=state.movingBlock;state.movingBlock=false;
+    AbstractPainter painter=IdeaSmokeTest.field(session,"painter");
+    try {
+      for(Color color:new Color[]{null,Color.CYAN}) {
+        call(session,"reset");
+        caret.setVisualAttributes(new CaretVisualAttributes(color,CaretVisualAttributes.Weight.NORMAL,CaretVisualAttributes.Shape.BLOCK,1));
+        call(session,"synchronize");
+        for(var shape:new CaretVisualAttributes.Shape[]{CaretVisualAttributes.Shape.BAR,CaretVisualAttributes.Shape.BLOCK,CaretVisualAttributes.Shape.UNDERSCORE}) {
+          // IdeaVim 2.34.0 getVisualAttributesForCaret preserves the current color when
+          // its per-mode guicursor attributes have no explicit color. Reproduce that boundary.
+          var next=new CaretVisualAttributes(caret.getVisualAttributes().getColor(),CaretVisualAttributes.Weight.NORMAL,shape,.25f);
+          caret.setVisualAttributes(next);call(session,"synchronize");
+          Map<?,?> tracks=IdeaSmokeTest.field(session,"tracks");
+          Motion motion=IdeaSmokeTest.field(tracks.get(caret),"motion");
+          for(int i=0;i<240 && motion.active();i++)motion.step(1.0/120);
+          call(session,"frame");
+          CoreTest.check(hasInk(paint(painter,editor.getContentComponent())),"IdeaVim color-preserving mode switch must not make the cursor invisible: "+shape);
+          call(session,"reset");
+          CoreTest.check(java.util.Objects.equals(caret.getVisualAttributes().getColor(),color),"mode restoration must preserve theme/custom color, not injected transparency");
+          CoreTest.check(caret.getVisualAttributes().getShape()==shape,"mode restoration must preserve the latest Vim shape");
+          call(session,"synchronize");
+        }
+      }
+      System.out.println("PASS IdeaVim color inheritance: normal/insert/replace shapes remain visible and restore theme/custom colors");
+    } finally {call(session,"reset");caret.setVisualAttributes(original);state.movingBlock=movingBlock;}
   }
   private static void layout(Container c) {c.doLayout();for(Component child:c.getComponents())if(child instanceof Container nested)layout(nested);}
   private static BufferedImage paint(AbstractPainter painter,JComponent content) {

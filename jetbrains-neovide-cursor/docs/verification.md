@@ -52,3 +52,10 @@ First sandbox run was blocked by local Unix socket restrictions. The same isolat
 - Plugin Verifier 1.411 reports Compatible against IU-262.10968.63, with the same 5 internal / 2 experimental API usages as 0.1.3.
 - Fresh code review found a repaint-before-caret-event race that could snap away motion. Added a move → paint → synchronize test; observed failure, changed idle geometry updates to retarget and schedule, then the complete core + smoke suite passed.
 - This is functional/pixel regression evidence in the real platform, not a complete visible-window CPU/GPU benchmark or full IdeaVim mode matrix.
+
+
+## 0.1.5 IdeaVim color inheritance — 2026-11-02
+
+Inspected the installed IdeaVim 2.34.0 source JAR: `CaretVisualAttributesHelper.getVisualAttributesForCaret` preserves the current color when the requested mode has no explicit color. Our transparent hidden color therefore leaked into new Vim shapes. Preserve the original color while using zero-thickness BAR suppression.
+
+The new real-IDE test reproduces that color-preserving attribute update (not a full loaded IdeaVim test). It failed with an invisible BAR on 0.1.4 and passes for BAR/BLOCK/UNDERSCORE with theme/default and explicit cyan colors after the fix, including native restoration. All 6 core tests and the full IDEA smoke suite pass, including steady cursor and native geometry regressions.

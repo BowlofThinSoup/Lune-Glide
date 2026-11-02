@@ -6,7 +6,7 @@ Neovide 风格的四角弹簧光标动画，支持柔和拖尾、多光标和可
 
 ## 安装
 
-1. 从 [GitHub Releases](https://github.com/BowlofThinSoup/Lune-Glide/releases) 下载已发布的安装包，或使用本地构建的 `build/distributions/lune-glide-jetbrains-0.1.4.zip`。
+1. 从 [GitHub Releases](https://github.com/BowlofThinSoup/Lune-Glide/releases) 下载已发布的安装包，或使用本地构建的 `build/distributions/lune-glide-jetbrains-0.1.5.zip`。
 2. 在 **Settings → Plugins → Install Plugin from Disk…** 中选择 ZIP，无需解压。
 3. 按提示重启 IDEA。
 

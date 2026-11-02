@@ -1,7 +1,7 @@
 <idea-plugin url="https://github.com/BowlofThinSoup/Lune-Glide">
   <id>dev.lune.neovide-cursor</id>
   <name>Lune Glide</name>
-  <version>0.1.4</version>
+  <version>0.1.5</version>
   <vendor url="https://github.com/BowlofThinSoup">lune</vendor>
   <description><![CDATA[
     Neovide-style four-corner spring cursor animation for IntelliJ IDEA.
@@ -11,6 +11,7 @@
   ]]></description>
   <change-notes><![CDATA[
     <ul>
+      <li>Fix invisible cursors after enabling IdeaVim or switching modes by preserving native caret colors.</li>
       <li>Keep the same cursor color and opacity during movement and at rest, without blinking, by default.</li>
       <li>Stop the animation timer when movement settles; no idle animation loop.</li>
       <li>Disable Steady cursor in settings to use native blinking again. Native editor blink preferences are unchanged.</li>

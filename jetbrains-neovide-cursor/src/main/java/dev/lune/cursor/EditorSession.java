@@ -184,8 +184,9 @@ final class EditorSession implements Disposable {
   private void hide(Caret caret,Track track) {
     if(caret.getVisualAttributes()==track.hidden)return;
     track.original=caret.getVisualAttributes();
-    // A transparent BLOCK still paints inverse text in IDEA. A zero-thickness BAR skips that path.
-    track.hidden=new CaretVisualAttributes(new Color(0,0,0,0),track.original.getWeight(),CaretVisualAttributes.Shape.BAR,0);
+    // Zero-thickness BAR suppresses native fill and inverse text without changing color.
+    // IdeaVim preserves the current color across modes; injecting transparency poisons its next shape.
+    track.hidden=new CaretVisualAttributes(track.original.getColor(),track.original.getWeight(),CaretVisualAttributes.Shape.BAR,0);
     caret.setVisualAttributes(track.hidden);
   }
   private void restore(Caret caret,Track track) {

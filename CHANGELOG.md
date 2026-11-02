@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 — IntelliJ IDEA (unreleased)
+
+- Fixed invisible cursors after enabling IdeaVim or switching modes. Native caret suppression now preserves its color so IdeaVim cannot inherit an injected transparent color.
+- Added real-platform regression coverage for IdeaVim 2.34.0's color-preserving shape updates, including theme colors and custom colors.
+
 ## 0.1.4 — IntelliJ IDEA (unreleased)
 
 - Added **Steady cursor**, enabled by default: the same color and opacity while moving and at rest, without blinking or fading.
