@@ -31,7 +31,7 @@ public final class CursorService implements Disposable {
   public void refresh() {
     if(!SwingUtilities.isEventDispatchThread()) {later(this::refresh);return;}
     if(disposed)return;
-    attachExisting();sessions.values().forEach(EditorSession::reset);
+    attachExisting();sessions.values().forEach(EditorSession::refresh);
   }
   @Override public void dispose() {
     disposed=true;

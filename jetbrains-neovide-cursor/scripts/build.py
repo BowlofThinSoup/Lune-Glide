@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline build against a local IntelliJ IDEA installation; no SDK jars are redistributed."""
 import argparse, json, os, pathlib, shutil, subprocess, zipfile
+import xml.etree.ElementTree as ET
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 
@@ -44,7 +45,8 @@ def main():
     for name in ('LICENSE','THIRD_PARTY_NOTICES.md'):
         entries['META-INF/'+name]=(ROOT.parent/name).read_bytes()
     jar=build/'neovide-cursor.jar';archive(jar,entries)
-    package=build/'distributions/lune-glide-jetbrains-0.1.3.zip'
+    version=ET.fromstring(entries['META-INF/plugin.xml']).findtext('version')
+    package=build/f'distributions/lune-glide-jetbrains-{version}.zip'
     archive(package,{'neovide-cursor/lib/neovide-cursor.jar':jar.read_bytes()})
     print('SDK:',info['version'],info['buildNumber'],flush=True)
     print('Built:',package,flush=True)

@@ -42,3 +42,13 @@ The headless test invokes native attribute/geometry helpers on real editor insta
 The test-only ApplicationStarter API emits a deprecation note; the production classes compile without that note. The isolated runtime reports the expected JVM shared-class-archive warning due to IDEA's custom classloader. Successful final run contains no plugin exceptions.
 
 First sandbox run was blocked by local Unix socket restrictions. The same isolated test was then run with approved execution permissions; no OS/IDE protections were changed. IDEA startup/download behavior belongs to the SDK; the shipped plugin itself has no networking.
+
+
+## 0.1.4 steady cursor — 2026-11-02
+
+- Reproduced the old brightness mismatch in Java2D: white at 65% opacity over #1e1e1e becomes #b0b0b0, then the native caret returns to #ffffff.
+- Added a regression against the actual IDEA editor and production glass-pane painter, using a headless fixture for focus and showing state. It failed on the previous implementation at “steady cursor must remain visible while idle before the first move”, then passed after the fix.
+- Passed all 6 core tests and the real-IDE smoke suite, including unchanged caret geometry coverage. Steady checks cover pixel equality before/after settling, idle repaint visibility without an animation timer, external caret color, font zoom, multiple carets, focus loss/return, IME start/end, disable, reduced motion, opt-out, and preservation of native blink preferences.
+- Plugin Verifier 1.411 reports Compatible against IU-262.10968.63, with the same 5 internal / 2 experimental API usages as 0.1.3.
+- Fresh code review found a repaint-before-caret-event race that could snap away motion. Added a move → paint → synchronize test; observed failure, changed idle geometry updates to retarget and schedule, then the complete core + smoke suite passed.
+- This is functional/pixel regression evidence in the real platform, not a complete visible-window CPU/GPU benchmark or full IdeaVim mode matrix.

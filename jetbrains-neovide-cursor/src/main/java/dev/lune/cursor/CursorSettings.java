@@ -11,6 +11,7 @@ public final class CursorSettings implements PersistentStateComponent<CursorSett
     public boolean animateTyping=true;
     public boolean reduceMotion=false;
     public boolean movingBlock=false;
+    public boolean steadyCursor=true;
     public double animationLength=.15;
     public double shortAnimationLength=.04;
     public double trailSize=1;

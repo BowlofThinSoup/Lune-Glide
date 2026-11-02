@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — IntelliJ IDEA (unreleased)
+
+- Added **Steady cursor**, enabled by default: the same color and opacity while moving and at rest, without blinking or fading.
+- Removed the animation-to-native brightness jump in steady mode while retaining readable text beneath block carets.
+- Kept the animation timer stopped at rest. Restored native rendering on focus loss, IME composition, reduced motion, disabling, and disposal.
+- Retained the native blinking behavior as an opt-out in settings without changing global editor preferences. The VS Code edition remains at 0.1.3.
+
 ## 0.1.3 — 2026-11-02
 
 First public release of **Lune Glide**, formerly Neovide Cursor.

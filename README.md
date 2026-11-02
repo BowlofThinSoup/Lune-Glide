@@ -4,7 +4,7 @@
 
 **流光 · 让光标如流光般滑行。**
 
-为 VS Code 和 IntelliJ IDEA 带来 Neovide 风格的流畅光标动画：四角弹簧、柔和拖尾、多光标支持，可调节速度和拖尾强度。停止移动后恢复原生光标。
+为 VS Code 和 IntelliJ IDEA 带来 Neovide 风格的流畅光标动画：四角弹簧、柔和拖尾、多光标支持，可调节速度和拖尾强度。
 
 ## 安装与使用
 
@@ -17,7 +17,7 @@
 
 VS Code 版会修改本机工作台文件，可能出现安装完整性提示。升级 VS Code 后运行 **Lune Glide: Repair After VS Code Update**；卸载前先执行 **Lune Glide: Disable (Restore Native Cursor)** 并重载窗口。[详细使用与恢复说明](docs/usage.md)。
 
-IDEA 版可正常禁用或卸载。升级后仍显示旧名称时，请确认版本为 0.1.3 并重启 IDEA。
+IDEA 0.1.4 新增默认开启的 **Steady cursor / 恒定外观，不闪烁**，保持移动与静止的颜色一致；关闭此选项可恢复原生闪烁。IDEA 版可正常禁用或卸载，升级后按提示重启。
 
 当前实机验证环境为 macOS、VS Code 1.143.0 和 IntelliJ IDEA 2026.2.3；IDEA 版限定 build 262.*。VS Code Web、终端和 Notebook 暂不支持。
 

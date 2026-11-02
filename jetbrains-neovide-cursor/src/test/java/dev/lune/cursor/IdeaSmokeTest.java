@@ -29,6 +29,7 @@ public final class IdeaSmokeTest implements ApplicationStarter {
           CaretVisualAttributes original=primary.getVisualAttributes();
           checkNativeCaretContract(editor,session,primary);
           checkNativeCaretSize(editor,session,primary);
+          SteadyCursorTest.run(editor,session);
           primary.moveToOffset(8);
           CoreTest.check(primary.getOffset()==8,"caret moves normally");
           Caret secondary=editor.getCaretModel().addCaret(new VisualPosition(0,2));

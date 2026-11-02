@@ -35,13 +35,30 @@ final class EditorSession implements Disposable {
   }
 
   private final AbstractPainter painter=new AbstractPainter() {
-    @Override public boolean needsRepaint() {return timer!=null && timer.isRunning();}
+    @Override public boolean needsRepaint() {
+      return timer!=null && (timer.isRunning() || (steadyCursor() && !tracks.isEmpty()));
+    }
     @Override public void executePaint(Component component,Graphics2D g) {
       if(!canAnimate())return;
       Rectangle clip=content.getVisibleRect().intersection(editor.getScrollingModel().getVisibleArea());
       int sticky=editor.getStickyLinesPanelHeight();clip.y+=sticky;clip.height=Math.max(0,clip.height-sticky);
-      for(Track track:tracks.values())if(track.motion.active())
-        CursorPainter.paint(g,track.motion,track.color,clip,track.outline);
+      for(var entry:tracks.entrySet()) {
+        Caret caret=entry.getKey();Track track=entry.getValue();
+        if(!caret.isValid())continue;
+        if(steadyCursor()) {
+          // Re-read idle geometry and theme/Vim attributes on ordinary editor repaints.
+          // No animation timer or native blink setting is needed to keep this cursor visible.
+          Motion.Rect current=rect(caret,track);
+          if(!track.motion.active() && !current.equals(track.motion.target())) {
+            // Native repaint may precede our queued caret event. Preserve its movement;
+            // synchronize will start the timer rather than mistaking it for an idle snap.
+            track.motion.retarget(current,cellWidth(caret));schedule();
+          }
+          hide(caret,track);
+        }
+        if(track.motion.active() || steadyCursor())
+          CursorPainter.paint(g,track.motion,track.color,clip,track.outline);
+      }
     }
   };
   private final CaretListener carets=new CaretListener() {
@@ -53,9 +70,9 @@ final class EditorSession implements Disposable {
   };
   private final VisibleAreaListener scrolling=e -> {
     // Content coordinates do not move with the viewport. Repaint only; do not retarget a scroll.
-    if(timer.isRunning())repaintOverlay();
+    if(timer.isRunning() || (steadyCursor() && !tracks.isEmpty()))repaintOverlay();
     if(e.getOldRectangle()!=null && (e.getOldRectangle().width!=e.getNewRectangle().width
-      || e.getOldRectangle().height!=e.getNewRectangle().height))reset();
+      || e.getOldRectangle().height!=e.getNewRectangle().height))refresh();
   };
   private final FocusListener focus=new FocusAdapter() {
     @Override public void focusLost(FocusEvent e) {composing=false;reset();}
@@ -66,6 +83,7 @@ final class EditorSession implements Disposable {
       var text=e.getText();
       composing=text!=null && text.getEndIndex()-text.getBeginIndex()>e.getCommittedCharacterCount();
       reset();
+      if(!composing)schedule();
       // Do not consume IME events or change candidate-window positioning.
     }
     @Override public void caretPositionChanged(InputMethodEvent e) {}
@@ -90,7 +108,7 @@ final class EditorSession implements Disposable {
     if(painterLifetime!=null){Disposer.dispose(painterLifetime);painterLifetime=null;}
     root=next;
     if(root!=null && root.getGlassPane() instanceof IdeGlassPane glass) {
-      painterLifetime=Disposer.newDisposable(this,"Neovide cursor painter");
+      painterLifetime=Disposer.newDisposable(this,"Lune Glide cursor painter");
       glass.addPainter(content,painter,painterLifetime);
     }
   }
@@ -99,6 +117,7 @@ final class EditorSession implements Disposable {
     return !disposed && !editor.isDisposed() && state.enabled && !state.reduceMotion && !composing
       && content.isShowing() && content.isFocusOwner() && painterLifetime!=null;
   }
+  private boolean steadyCursor() {return CursorSettings.getInstance().getState().steadyCursor;}
   private void schedule() {
     if(disposed || queued)return;queued=true;
     SwingUtilities.invokeLater(()->{queued=false;if(!disposed)synchronize();});
@@ -119,8 +138,9 @@ final class EditorSession implements Disposable {
         track=new Track(CursorSettings.getInstance().getState().motion());tracks.put(caret,track);
         track.motion.snap(rect(caret,track));
       } else track.motion.retarget(rect(caret,track),cellWidth(caret));
-      if(track.motion.active()) {hide(caret,track);active=true;}
+      if(track.motion.active() || steadyCursor())hide(caret,track);
       else restore(caret,track);
+      active|=track.motion.active();
     }
     if(active && !timer.isRunning()) {lastFrame=System.nanoTime();timer.start();}
     repaintOverlay();
@@ -179,7 +199,8 @@ final class EditorSession implements Disposable {
     double dt=Math.min(.25,(System.nanoTime()-lastFrame)/1e9);lastFrame=System.nanoTime();
     boolean active=false;
     for(var entry:tracks.entrySet()) {
-      if(entry.getValue().motion.step(dt))active=true;else restore(entry.getKey(),entry.getValue());
+      if(entry.getValue().motion.step(dt))active=true;
+      else if(!steadyCursor())restore(entry.getKey(),entry.getValue());
     }
     if(!active)timer.stop();
     repaintOverlay();
@@ -191,6 +212,7 @@ final class EditorSession implements Disposable {
   void reset() {
     timer.stop();tracks.forEach(this::restore);tracks.clear();repaintOverlay();
   }
+  void refresh() {reset();schedule();}
   @Override public void dispose() {
     Runnable cleanup=()->{
       disposed=true;reset();
