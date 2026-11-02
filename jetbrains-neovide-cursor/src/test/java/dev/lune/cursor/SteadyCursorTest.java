@@ -30,6 +30,7 @@ final class SteadyCursorTest {
         @Override public Component getFocusOwner(){return focusOwner[0];}
       });
       CoreTest.check(content.isShowing() && content.isFocusOwner(),"fixture must provide visible focused content");
+      checkEffects(editor,session);
       checkVimColorInheritance(editor,session);
       call(session,"synchronize");
       CoreTest.check(Boolean.TRUE.equals(call(session,"canAnimate")),"fixture must attach actual glass painter");
@@ -120,6 +121,42 @@ final class SteadyCursorTest {
       KeyboardFocusManager.setCurrentKeyboardFocusManager(oldFocus);
       root.getLayeredPane().removeNotify();root.setContentPane(new JPanel());
     }
+  }
+  private static void checkEffects(Editor editor,Object session) {
+    var state=CursorSettings.getInstance().getState();var caret=editor.getCaretModel().getPrimaryCaret();
+    String previous=state.vfx;double density=state.particleDensity;boolean steady=state.steadyCursor,typing=state.animateTyping;
+    AbstractPainter painter=IdeaSmokeTest.field(session,"painter");
+    try {
+      state.particleDensity=10;state.steadyCursor=false;
+      for(String mode:Vfx.MODES){
+        state.vfx=mode;caret.moveToOffset(0);call(session,"refresh");call(session,"synchronize");
+        Vfx effects=IdeaSmokeTest.field(session,"effects");CoreTest.check(!effects.active(),"first observation must not emit");
+        caret.moveToOffset(4);call(session,"synchronize");
+        Map<?,?> tracks=IdeaSmokeTest.field(session,"tracks");Motion motion=IdeaSmokeTest.field(tracks.get(caret),"motion");
+        for(int i=0;i<240 && motion.active();i++)motion.step(1.0/120);
+        effects.step(.05);call(session,"frame");javax.swing.Timer timer=IdeaSmokeTest.field(session,"timer");
+        CoreTest.check(effects.active() && timer.isRunning(),"tail must outlive spring: "+mode);
+        CoreTest.check(hasInk(paint(painter,editor.getContentComponent())),"tail must actually paint: "+mode);
+        effects.step(2);call(session,"frame");
+        CoreTest.check(!timer.isRunning() && !hasInk(paint(painter,editor.getContentComponent())),"expired tail stops timer and clears pixels");
+        caret.moveToOffset(0);call(session,"synchronize");CoreTest.check(effects.active(),"another movement restarts effects");
+        call(session,"reset");CoreTest.check(!effects.active(),"reset releases particles");
+      }
+      state.vfx="railgun";state.steadyCursor=true;caret.moveToOffset(0);call(session,"refresh");call(session,"synchronize");
+      caret.moveToOffset(4);paint(painter,editor.getContentComponent());
+      Vfx effects=IdeaSmokeTest.field(session,"effects");int count=effects.shapes().size();
+      call(session,"synchronize");CoreTest.check(count>0 && effects.shapes().size()==count,"paint-before-event must emit exactly once");
+      state.reduceMotion=true;call(session,"synchronize");CoreTest.check(!effects.active(),"reduced motion clears active tails");state.reduceMotion=false;
+      state.vfx="ripple";state.animateTyping=false;call(session,"refresh");call(session,"synchronize");
+      call(session,"reset");var attributes=caret.getVisualAttributes();
+      caret.setVisualAttributes(new CaretVisualAttributes(Color.RED,CaretVisualAttributes.Weight.NORMAL,CaretVisualAttributes.Shape.BAR,.1f));
+      call(session,"synchronize");
+      caret.setVisualAttributes(new CaretVisualAttributes(Color.RED,CaretVisualAttributes.Weight.NORMAL,CaretVisualAttributes.Shape.BLOCK,1));
+      call(session,"synchronize");effects=IdeaSmokeTest.field(session,"effects");
+      CoreTest.check(effects.active(),"Vim shape change must highlight even with typing animation disabled");
+      call(session,"reset");caret.setVisualAttributes(attributes);state.animateTyping=true;
+      System.out.println("PASS six VFX: real editor paint, tails outlive spring, idle timer stops, reset/reduced motion, paint-before-event emits once");
+    } finally {state.vfx=previous;state.particleDensity=density;state.steadyCursor=steady;state.animateTyping=typing;call(session,"refresh");caret.moveToOffset(0);}
   }
   private static void checkVimColorInheritance(Editor editor,Object session) {
     Caret caret=editor.getCaretModel().getPrimaryCaret();

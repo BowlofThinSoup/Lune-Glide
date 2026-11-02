@@ -1,5 +1,7 @@
 # 性能验证 · 0.1.1 · 2026-10-25
 
+最新六种特效测量见 [0.2.0 性能报告](visual-effects-0.2.0.md)。下文是旧版本归档；当前 `npm run benchmark` 输出 `renderer-vfx.json`。
+
 本机 Apple M5、32 GiB、macOS arm64。两个基准顺序执行，避免互相争抢 CPU。以下是短时可复现基准，**不是日常 IDE 整进程、GPU 或能耗测量**。CPU 的 100% 表示占满一个核心。
 
 ## VS Code 渲染器

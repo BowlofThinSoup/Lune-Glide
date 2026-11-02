@@ -6,7 +6,7 @@ Neovide 风格的四角弹簧光标动画，支持柔和拖尾、多光标和可
 
 ## 安装
 
-1. 从 [GitHub Releases](https://github.com/BowlofThinSoup/Lune-Glide/releases) 下载已发布的安装包，或使用本地构建的 `build/distributions/lune-glide-jetbrains-0.1.5.zip`。
+1. 从 [GitHub Releases](https://github.com/BowlofThinSoup/Lune-Glide/releases) 下载已发布的安装包，或使用本地构建的 `build/distributions/lune-glide-jetbrains-0.2.0.zip`。
 2. 在 **Settings → Plugins → Install Plugin from Disk…** 中选择 ZIP，无需解压。
 3. 按提示重启 IDEA。
 
@@ -14,7 +14,7 @@ Neovide 风格的四角弹簧光标动画，支持柔和拖尾、多光标和可
 
 ## 使用
 
-打开 **Settings → Editor → Lune Glide**，调整动画速度、拖尾强度、输入动画和方块光标；开启 **Reduce motion** 可恢复原生光标。
+打开 **Settings → Editor → Lune Glide**，调整动画速度、拖尾强度、输入动画和方块光标；勾选六种特效可自由组合，并调节粒子参数；开启 **Reduce motion** 可恢复原生光标。
 
 **Steady cursor / 恒定外观，不闪烁** 默认开启；关闭后恢复停止时的原生闪烁。恒定模式静止时不运行动画计时器，不修改 IDEA 的全局闪烁设置。
 

@@ -42,5 +42,5 @@ test('reversal starts at current drawn position and scroll translates the entire
 test('untrusted configuration is bounded and cannot introduce script strings',()=>{
  const c=normalizeConfig({animationLength:-1,trailSize:100,shortAnimationLength:NaN,particleCount:1e9,vfx:'<script>',color:'red;alert(1)'});
  assert.equal(c.animationLength,0); assert.equal(c.trailSize,1); assert.equal(c.shortAnimationLength,0.04);
- assert.equal(c.particleCount,256); assert.equal(c.vfx,'none'); assert.ok(!('color' in c));
+ assert.equal(c.particleCount,256); assert.deepEqual(c.vfx,[]); assert.ok(!('color' in c));
 });

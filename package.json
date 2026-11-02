@@ -1,6 +1,6 @@
 {
   "name": "neovide-cursor",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Neovide-style spring cursor animation for desktop VS Code, with reversible workbench injection.",
   "main": "./dist/extension.cjs",
   "scripts": {
@@ -9,7 +9,7 @@
     "test": "node --test tests/*.test.ts",
     "test:browser": "playwright test",
     "vscode:prepublish": "npm run build",
-    "package": "npm run typecheck && vsce package --no-dependencies --out lune-glide-vscode-0.1.3.vsix",
+    "package": "npm run typecheck && vsce package --no-dependencies --out lune-glide-vscode-0.2.0.vsix",
     "build:icons": "node scripts/build-icons.mjs",
     "benchmark": "node scripts/benchmark-renderer.mjs"
   },
@@ -110,15 +110,15 @@
           "minimum": 0.05,
           "maximum": 2,
           "scope": "application",
-          "description": "Experimental particles: lifetime in seconds."
+          "description": "Particle lifetime in seconds; particles continue fading after cursor movement stops."
         },
         "neovideCursor.particleCount": {
           "type": "number",
-          "default": 64,
+          "default": 256,
           "minimum": 0,
           "maximum": 256,
           "scope": "application",
-          "description": "Experimental particles: maximum particles per editor."
+          "description": "Maximum live particles shared by all carets and modes in one editor."
         },
         "neovideCursor.animateTyping": {
           "type": "boolean",
@@ -133,14 +133,79 @@
           "description": "Use the native cursor when the system requests reduced motion."
         },
         "neovideCursor.vfx": {
-          "type": "string",
-          "enum": [
-            "none",
-            "railgun"
+          "type": [
+            "string",
+            "array"
           ],
           "default": "none",
           "scope": "application",
-          "description": "Optional experimental particle trail. The four-corner stretch is always enabled; this is not an exact port of Neovide VFX."
+          "items": {
+            "type": "string",
+            "enum": [
+              "railgun",
+              "torpedo",
+              "pixiedust",
+              "sonicboom",
+              "ripple",
+              "wireframe"
+            ]
+          },
+          "uniqueItems": true,
+          "markdownDescription": "Neovide cursor effects. Use a mode name or an array to combine modes, e.g. `[\"railgun\", \"ripple\"]`. Modes: none, railgun, torpedo, pixiedust, sonicboom, ripple, wireframe."
+        },
+        "neovideCursor.steadyCursor": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Keep the same cursor appearance at rest without blinking. Disable to restore native blinking after motion."
+        },
+        "neovideCursor.vfxOpacity": {
+          "type": "number",
+          "default": 200,
+          "minimum": 0,
+          "maximum": 255,
+          "scope": "application",
+          "description": "Effect opacity (0–255); does not change the cursor body."
+        },
+        "neovideCursor.highlightLifetime": {
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0,
+          "maximum": 2,
+          "scope": "application",
+          "description": "Sonic Boom, Ripple and Wireframe lifetime in seconds; 0 disables highlights."
+        },
+        "neovideCursor.particleDensity": {
+          "type": "number",
+          "default": 0.7,
+          "minimum": 0,
+          "maximum": 100,
+          "scope": "application",
+          "description": "Particles per line-height of cursor travel, per selected trail mode."
+        },
+        "neovideCursor.particleSpeed": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 200,
+          "scope": "application",
+          "description": "Particle movement speed; Neovide default is 10."
+        },
+        "neovideCursor.particlePhase": {
+          "type": "number",
+          "default": 1.5,
+          "minimum": 0,
+          "maximum": 20,
+          "scope": "application",
+          "description": "Railgun helix phase."
+        },
+        "neovideCursor.particleCurl": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 20,
+          "scope": "application",
+          "description": "Particle velocity rotation multiplier."
         }
       }
     }

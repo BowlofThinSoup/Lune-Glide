@@ -1,5 +1,6 @@
 import {normalizeConfig} from './config.ts';
 import {CursorMotion} from './motion.ts';
+import {Vfx} from './vfx.ts';
 import type {Rect} from './motion.ts';
 
 declare global {
@@ -22,7 +23,6 @@ canvas.neovide-cursor-canvas { position:absolute;left:0;top:0;pointer-events:non
 `;
 document.head.append(style);
 interface Track {motion:CursorMotion; rect:Rect; glyph:string; font:string; foreground:string}
-interface Particle {x:number;y:number;vx:number;vy:number;life:number}
 const controllers=new Map<HTMLElement,EditorOverlay>();
 let disposed=false,discoveryFrame=0;
 function equal(a:Rect,b:Rect):boolean{return Math.abs(a.x-b.x)<0.01&&Math.abs(a.y-b.y)<0.01&&Math.abs(a.width-b.width)<0.01&&Math.abs(a.height-b.height)<0.01;}
@@ -30,7 +30,7 @@ function equal(a:Rect,b:Rect):boolean{return Math.abs(a.x-b.x)<0.01&&Math.abs(a.
 class EditorOverlay {
   editor:HTMLElement;layer:HTMLElement;guard:HTMLElement;viewport:HTMLElement;lines:HTMLElement;
   canvas=document.createElement('canvas');ctx:CanvasRenderingContext2D;
-  tracks=new Map<HTMLElement,Track>();particles:Particle[]=[];
+  tracks=new Map<HTMLElement,Track>();effects=new Vfx(config);
   frame=0;lastTime=0;composing=false;disposed=false;reset=true;
   origin?:{x:number;y:number};color='#ffffff';background='#000000';
   mutation:MutationObserver;resize:ResizeObserver;
@@ -73,18 +73,7 @@ class EditorOverlay {
     }
   }
   schedule():void{if(!this.frame&&!this.disposed){this.frame=requestAnimationFrame(t=>this.tick(t));}}
-  release():void{this.layer.classList.remove(ownedClass);this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);this.particles=[];}
-  spawn(from:Rect,to:Rect):void{
-    if(config.vfx==='none'||config.particleCount===0)return;
-    const distance=Math.hypot(to.x-from.x,to.y-from.y);if(distance<20)return;
-    const count=Math.min(config.particleCount,Math.ceil(distance/5));
-    for(let i=0;i<count;i++){
-      const t=i/count,phase=i*2.399963;
-      this.particles.push({x:from.x+(to.x-from.x)*t+to.width/2,y:from.y+(to.y-from.y)*t+to.height/2,
-        vx:Math.cos(phase)*16,vy:Math.sin(phase)*16,life:config.particleLifetime});
-    }
-    this.particles=this.particles.slice(-config.particleCount);
-  }
+  release():void{this.layer.classList.remove(ownedClass);this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);this.effects.clear();}
   tick(time:number):void{
     this.frame=0;if(this.disposed)return;
     try {this.render(time);}catch(error){console.warn('[Lune Glide] Restoring native cursor after renderer error.',error);this.dispose();controllers.delete(this.editor);stats.editors=controllers.size;}
@@ -107,43 +96,53 @@ class EditorOverlay {
     const origin={x:(lineRect.left-box.left)/sx,y:(lineRect.top-box.top)/sy};
     if(this.origin&&!this.reset){
       const dx=origin.x-this.origin.x,dy=origin.y-this.origin.y;
-      if(dx||dy){for(const tr of this.tracks.values()){tr.motion.translate(dx,dy);tr.rect.x+=dx;tr.rect.y+=dy;}for(const p of this.particles){p.x+=dx;p.y+=dy;}}
+      if(dx||dy){for(const tr of this.tracks.values()){tr.motion.translate(dx,dy);tr.rect.x+=dx;tr.rect.y+=dy;}this.effects.translate(dx,dy);}
     }
     this.origin=origin;
+    if(this.reset)this.effects.clear();else this.effects.step(dt);
     const font=`${lineStyle.fontStyle} ${lineStyle.fontWeight} ${lineStyle.fontSize} ${lineStyle.fontFamily}`;
     this.ctx.font=font;const cellWidth=this.ctx.measureText('M').width||8;
     const live=new Set<HTMLElement>();
     for(const el of this.layer.querySelectorAll<HTMLElement>(':scope > .cursor')){
-      const r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)continue;
-      live.add(el);const rect={x:(r.left-box.left)/sx,y:(r.top-box.top)/sy,width:r.width/sx,height:r.height/sy};
+      // Native "expand" blinking scales the painted box to zero. Read layout geometry
+      // relative to its containing block so blinking never becomes cursor movement.
+      const parent=el.offsetParent as HTMLElement|null;if(!parent||el.offsetWidth<=0||el.offsetHeight<=0)continue;
+      const anchor=parent.getBoundingClientRect(),native=getComputedStyle(el);
+      const left=Number.parseFloat(native.left),top=Number.parseFloat(native.top);
+      live.add(el);const rect={x:(anchor.left-box.left)/sx+parent.clientLeft+(Number.isFinite(left)?left:el.offsetLeft),
+        y:(anchor.top-box.top)/sy+parent.clientTop+(Number.isFinite(top)?top:el.offsetTop),width:el.offsetWidth,height:el.offsetHeight};
       let tr=this.tracks.get(el);
       if(!tr){tr={motion:new CursorMotion(config),rect,glyph:el.textContent??'',font,foreground:this.background};tr.motion.snap(rect);this.tracks.set(el,tr);}
       if(this.reset)tr.motion.snap(rect);
       else if(!equal(tr.rect,rect)){
         // Editor replacement or far offscreen jumps should never leave a screen-wide smear.
         if(Math.abs(rect.x-tr.rect.x)>w*2||Math.abs(rect.y-tr.rect.y)>h*2)tr.motion.snap(rect);
-        else {this.spawn(tr.rect,rect);tr.motion.retarget(rect,cellWidth);}
+        else {
+          const short=Math.abs(rect.x-tr.rect.x)<=cellWidth*2.001 && Math.abs(rect.y-tr.rect.y)<.001
+            && rect.width===tr.rect.width && rect.height===tr.rect.height;
+          if(config.animateTyping||!short)this.effects.move(el,tr.rect,rect,cellWidth,Number.parseFloat(lineStyle.lineHeight)||rect.height,this.color);
+          tr.motion.retarget(rect,cellWidth);
+        }
       }
       tr.rect=rect;tr.glyph=el.textContent??'';tr.font=font;tr.foreground=this.background;
     }
-    for(const el of this.tracks.keys())if(!live.has(el))this.tracks.delete(el);
+    for(const el of this.tracks.keys())if(!live.has(el)){this.tracks.delete(el);this.effects.forget(el);}
     this.reset=false;
     let animating=false;for(const tr of this.tracks.values())animating=tr.motion.step(dt)||animating;
-    this.particles=this.particles.filter(p=>{p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.life>0;});
     const ctx=this.ctx;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    this.layer.classList.toggle(ownedClass,animating);
+    this.layer.classList.toggle(ownedClass,animating||config.steadyCursor&&this.tracks.size>0);
     ctx.save();ctx.beginPath();ctx.rect((vw.left-box.left)/sx,(vw.top-box.top)/sy,vw.width/sx,vw.height/sy);ctx.clip();
-    if(animating){
+    if(animating||config.steadyCursor){
       for(const [el,tr] of this.tracks){
-        const nativeStyle=getComputedStyle(el);if(nativeStyle.visibility==='hidden'||nativeStyle.display==='none')continue;
+        const nativeStyle=getComputedStyle(el);if((!config.steadyCursor&&nativeStyle.visibility==='hidden')||nativeStyle.display==='none')continue;
         const alpha=Number.parseFloat(getComputedStyle(this.layer).opacity);
-        ctx.globalAlpha=Number.isFinite(alpha)?alpha:1;
+        ctx.globalAlpha=config.steadyCursor?1:(Number.isFinite(alpha)?alpha:1);
         ctx.beginPath();tr.motion.corners.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
         if(this.layer.classList.contains('cursor-block-outline-style')){ctx.strokeStyle=this.color;ctx.lineWidth=1;ctx.stroke();}
         else {
           ctx.fillStyle=this.color;
           // Monaco supplies the character inside a block cursor. Empty glyphs use translucency
-          // during movement only; at rest the untouched native cursor draws exact text/blinking.
+          // consistently in steady mode too, so the underlying text remains readable.
           if(tr.rect.width>cellWidth*0.7&&!tr.glyph)ctx.globalAlpha*=0.65;
           ctx.fill();
           if(tr.glyph){ctx.save();ctx.clip();ctx.fillStyle=tr.foreground;ctx.font=tr.font;ctx.textBaseline='alphabetic';
@@ -152,9 +151,14 @@ class EditorOverlay {
         }
       }
     }
-    for(const p of this.particles){ctx.globalAlpha=0.65*p.life/config.particleLifetime;ctx.fillStyle=this.color;ctx.beginPath();ctx.arc(p.x,p.y,1.2,0,Math.PI*2);ctx.fill();}
+    for(const p of this.effects.shapes()){
+      ctx.globalAlpha=p.alpha;ctx.fillStyle=p.color;ctx.strokeStyle=p.color;ctx.beginPath();
+      if(p.kind==='rect')ctx.rect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);
+      else ctx.ellipse(p.x,p.y,p.size/2,p.size/2,0,0,Math.PI*2);
+      if(p.stroke){ctx.lineWidth=p.stroke;ctx.stroke();}else ctx.fill();
+    }
     ctx.restore();ctx.globalAlpha=1;
-    if(animating||this.particles.length)this.schedule();else this.lastTime=0;
+    if(animating||this.effects.active)this.schedule();else this.lastTime=0;
   }
   dispose():void{
     if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.frame);this.frame=0;
@@ -183,7 +187,7 @@ const resetAll=()=>{for(const c of controllers.values()){c.release();c.reset=tru
 window.addEventListener('blur',resetAll,{signal:abort.signal});window.addEventListener('focus',resetAll,{signal:abort.signal});
 window.addEventListener('resize',resetAll,{signal:abort.signal});document.addEventListener('visibilitychange',resetAll,{signal:abort.signal});
 reduced.addEventListener('change',resetAll,{signal:abort.signal});
-window.__NEOVIDE_CURSOR__={version:'0.1.3',stats,dispose(){
+window.__NEOVIDE_CURSOR__={version:'0.2.0',stats,dispose(){
   if(disposed)return;disposed=true;discovery.disconnect();abort.abort();cancelAnimationFrame(discoveryFrame);
   for(const c of controllers.values())c.dispose();controllers.clear();stats.editors=0;style.remove();
 }};

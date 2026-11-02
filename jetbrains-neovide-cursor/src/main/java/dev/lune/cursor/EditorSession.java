@@ -25,6 +25,7 @@ final class EditorSession implements Disposable {
   private JRootPane root;
   private boolean disposed, composing, queued;
   private long lastFrame;
+  private Vfx effects=new Vfx(CursorSettings.getInstance().getState().effects());
 
   private static final class Track {
     final Motion motion;
@@ -52,20 +53,21 @@ final class EditorSession implements Disposable {
           if(!track.motion.active() && !current.equals(track.motion.target())) {
             // Native repaint may precede our queued caret event. Preserve its movement;
             // synchronize will start the timer rather than mistaking it for an idle snap.
-            track.motion.retarget(current,cellWidth(caret));schedule();
+            retarget(caret,track,current);schedule();
           }
           hide(caret,track);
         }
         if(track.motion.active() || steadyCursor())
           CursorPainter.paint(g,track.motion,track.color,clip,track.outline);
       }
+      CursorPainter.paintEffects(g,effects,clip);
     }
   };
   private final CaretListener carets=new CaretListener() {
     @Override public void caretPositionChanged(CaretEvent e) {schedule();}
     @Override public void caretAdded(CaretEvent e) {schedule();}
     @Override public void caretRemoved(CaretEvent e) {
-      Track track=tracks.remove(e.getCaret());if(track!=null)restore(e.getCaret(),track);schedule();
+      Track track=tracks.remove(e.getCaret());if(track!=null)restore(e.getCaret(),track);effects.forget(e.getCaret());schedule();
     }
   };
   private final VisibleAreaListener scrolling=e -> {
@@ -129,7 +131,7 @@ final class EditorSession implements Disposable {
     boolean active=false;
     var current=editor.getCaretModel().getAllCarets();
     for(var it=tracks.entrySet().iterator();it.hasNext();) {
-      var entry=it.next();if(!current.contains(entry.getKey())){restore(entry.getKey(),entry.getValue());it.remove();}
+      var entry=it.next();if(!current.contains(entry.getKey())){restore(entry.getKey(),entry.getValue());effects.forget(entry.getKey());it.remove();}
     }
     for(Caret caret:current) {
       if(!caret.isValid())continue;
@@ -137,13 +139,23 @@ final class EditorSession implements Disposable {
       if(track==null) {
         track=new Track(CursorSettings.getInstance().getState().motion());tracks.put(caret,track);
         track.motion.snap(rect(caret,track));
-      } else track.motion.retarget(rect(caret,track),cellWidth(caret));
+      } else retarget(caret,track,rect(caret,track));
       if(track.motion.active() || steadyCursor())hide(caret,track);
       else restore(caret,track);
       active|=track.motion.active();
     }
-    if(active && !timer.isRunning()) {lastFrame=System.nanoTime();timer.start();}
+    if((active || effects.active()) && !timer.isRunning()) {lastFrame=System.nanoTime();timer.start();}
     repaintOverlay();
+  }
+  private void retarget(Caret caret,Track track,Motion.Rect current) {
+    Motion.Rect previous=track.motion.target();
+    if(previous.equals(current))return;
+    double width=cellWidth(caret);
+    boolean shortMove=Math.abs(current.x()-previous.x())<=width*2.001 && Math.abs(current.y()-previous.y())<.001
+      && current.width()==previous.width() && current.height()==previous.height();
+    if(CursorSettings.getInstance().getState().animateTyping || !shortMove)
+      effects.move(caret,previous,current,width,editor.getLineHeight(),track.color);
+    track.motion.retarget(current,width);
   }
   private double cellWidth(Caret caret) {
     Point2D p=editor.visualPositionToPoint2D(caret.getVisualPosition());
@@ -203,6 +215,7 @@ final class EditorSession implements Disposable {
       if(entry.getValue().motion.step(dt))active=true;
       else if(!steadyCursor())restore(entry.getKey(),entry.getValue());
     }
+    active=effects.step(dt)||active;
     if(!active)timer.stop();
     repaintOverlay();
   }
@@ -211,9 +224,9 @@ final class EditorSession implements Disposable {
     if(root!=null)root.getGlassPane().repaint();
   }
   void reset() {
-    timer.stop();tracks.forEach(this::restore);tracks.clear();repaintOverlay();
+    timer.stop();effects.clear();tracks.forEach(this::restore);tracks.clear();repaintOverlay();
   }
-  void refresh() {reset();schedule();}
+  void refresh() {reset();effects=new Vfx(CursorSettings.getInstance().getState().effects());schedule();}
   @Override public void dispose() {
     Runnable cleanup=()->{
       disposed=true;reset();

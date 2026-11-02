@@ -10,8 +10,15 @@ Reference commit: `27e3e17cf4779dee691ddec2222ccfae7343ee37` (inspected 2026-10-
 - https://github.com/neovide/neovide/blob/27e3e17cf4779dee691ddec2222ccfae7343ee37/LICENSE
 
 This project is independent of Neovide and Microsoft. It does not bundle Rust,
-Skia, Neovide, REA, or third-party runtime packages. The optional particle trail
-is an approximation, not a source port of Neovide's particle modes.
+Skia, Neovide, or third-party runtime packages.
+
+The six effect modes and PCG random generator in `src/vfx.ts` and
+`jetbrains-neovide-cursor/src/main/java/dev/lune/cursor/Vfx.java` are adapted
+from Neovide 0.16.2 (MIT):
+https://github.com/neovide/neovide/blob/0.16.2/src/renderer/cursor_renderer/cursor_vfx.rs
+
+Host adapters add bounded per-editor budgets and lifecycle handling. Canvas and
+Java2D rasterization differ from Skia; numerical calculations use double precision.
 
 ## Upstream license
 

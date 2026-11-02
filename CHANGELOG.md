@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+- Ported all six Neovide 0.16.2 cursor effects to both plugins: Railgun, Torpedo, Pixiedust, Sonic Boom, Ripple and Wireframe.
+- Added effect combinations, opacity, lifetime, density, speed, phase and curl controls; effects remain disabled by default as in Neovide.
+- Kept particle/highlight animation alive independently of the spring, with a shared per-editor particle budget and no animation loop after settling.
+- Added steady cursor appearance to VS Code; retained IDEA no-blink and IdeaVim color fixes.
+
 ## 0.1.5 — IntelliJ IDEA (unreleased)
 
 - Fixed invisible cursors after enabling IdeaVim or switching modes. Native caret suppression now preserves its color so IdeaVim cannot inherit an injected transparent color.

@@ -22,6 +22,7 @@ public final class CoreTest {
     return m;
   }
   public static void main(String[] args) {
+    VfxTest.run();
     test("analytic critical spring and leading corner", () -> {
       Motion m = move(MotionSettings.defaults()); m.step(0.05);
       near(m.x(0),48.49400110633043); near(m.x(1),118);

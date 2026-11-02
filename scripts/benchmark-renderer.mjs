@@ -4,12 +4,12 @@ import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import assert from 'node:assert/strict';
-const output=process.env.BENCH_OUTPUT||'docs/performance/renderer.json';
+const output=process.env.BENCH_OUTPUT||'docs/performance/renderer-vfx.json';
 const seconds=Number(process.env.BENCH_SECONDS||3),repeats=Number(process.env.BENCH_REPEATS||3);
 const html=await fs.readFile('tests/fixture.html','utf8'),renderer=await fs.readFile('dist/renderer.js','utf8');
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
 const results=[];
-const median=a=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)];
+const median=a=>{const b=[...a].sort((a,b)=>a-b),i=Math.floor(b.length/2);return b.length%2?b[i]:(b[i-1]+b[i])/2;};
 try {
  const context=await browser.newContext({viewport:{width:1280,height:820},deviceScaleFactor:2});
  const page=await context.newPage();const cdp=await context.newCDPSession(page);
@@ -21,7 +21,7 @@ try {
   await page.evaluate(n=>{const layer=document.querySelector('.cursors-layer');const first=layer.firstElementChild;for(let i=1;i<n;i++){const c=first.cloneNode(true);c.style.top=(24+i*24)+'px';layer.append(c);}},count);
  }
  const inject=async vfx=>{await page.evaluate(vfx=>{window.__NEOVIDE_CURSOR_CONFIG__={vfx};},vfx);await page.evaluate(renderer);await page.waitForTimeout(700);};
- for(const scenario of [{name:'idle',carets:1,moving:false,vfx:'none'},{name:'moving-1',carets:1,moving:true,vfx:'none'},{name:'moving-20',carets:20,moving:true,vfx:'none'},{name:'railgun-1',carets:1,moving:true,vfx:'railgun'}]) {
+ for(const scenario of [{name:'idle',carets:1,moving:false,vfx:'none'},{name:'moving-1',carets:1,moving:true,vfx:'none'},{name:'moving-20',carets:20,moving:true,vfx:'none'},...['railgun','torpedo','pixiedust','sonicboom','ripple','wireframe'].map(vfx=>({name:vfx+'-1',carets:1,moving:true,vfx})),{name:'combined-20',carets:20,moving:true,vfx:['railgun','torpedo','pixiedust','sonicboom','ripple','wireframe']}]) {
   await setup(scenario.carets);
   for(let repeat=0;repeat<repeats;repeat++)for(const enabled of (repeat%2?[true,false]:[false,true])) {
    await page.evaluate(()=>window.__NEOVIDE_CURSOR__?.dispose());
@@ -49,7 +49,7 @@ try {
    const settled=await page.evaluate(()=>({frames:window.__NEOVIDE_CURSOR__?.stats.frames||0,owned:document.querySelectorAll('.neovide-cursor-owned').length}));
    await page.waitForTimeout(150);
    const later=await page.evaluate(()=>window.__NEOVIDE_CURSOR__?.stats.frames||0);
-   assert.equal(later,settled.frames,'animation must stop at rest');assert.equal(settled.owned,0);
+   assert.equal(later,settled.frames,'animation must stop at rest');assert.equal(settled.owned,enabled?1:0);
    await cdp.send('HeapProfiler.collectGarbage');const retained=await metrics();
    const wall=after.Timestamp-before.Timestamp;
    const row={scenario:scenario.name,repeat,enabled,wallSeconds:wall,mainThreadCPUPercent:100*(after.TaskDuration-before.TaskDuration)/wall,

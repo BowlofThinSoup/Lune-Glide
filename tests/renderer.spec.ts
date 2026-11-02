@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('./fixture.html',import.meta.url),'utf8');
 const script=()=>readFileSync(new URL('../dist/renderer.js',import.meta.url),'utf8');
-async function start(page:any){await page.setContent(html);await page.locator('textarea').focus();await page.addScriptTag({content:script()});await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));}
+async function start(page:any,config:Record<string,unknown>={steadyCursor:false}){await page.setContent(html);await page.locator('textarea').focus();await page.evaluate((c:unknown)=>(window as any).__NEOVIDE_CURSOR_CONFIG__=c,config);await page.addScriptTag({content:script()});await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));}
 async function move(page:any,x:number,y=24){await page.locator('.cursor').evaluate((el:HTMLElement,p:{x:number,y:number})=>{el.style.left=p.x+'px';el.style.top=p.y+'px';},{x,y});}
 test('draws real canvas motion, settles, and restores native glyphs',async({page})=>{
  await start(page);await expect(page.locator('canvas.neovide-cursor-canvas')).toHaveCount(1);await move(page,250);
@@ -80,8 +80,51 @@ test('installed external script loads under the unchanged VS Code CSP',async({pa
   const port=(server.address() as import('node:net').AddressInfo).port;
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${port}/workbench.html`);
-  await expect.poll(()=>page.evaluate(()=>(window as any).__NEOVIDE_CURSOR__?.version)).toBe('0.1.3');
+  await expect.poll(()=>page.evaluate(()=>(window as any).__NEOVIDE_CURSOR__?.version)).toBe('0.2.0');
   await expect(page.locator('body')).toHaveAttribute('data-workbench-loaded','true');expect(errors).toEqual([]);
   await uninstall(root);expect(await fs.readFile(path.join(dir,'workbench.html'),'utf8')).toBe(shell);
  }finally{await new Promise<void>((resolve,reject)=>server.close(e=>e?reject(e):resolve()));await fs.rm(root,{recursive:true,force:true});}
+});
+
+for(const mode of ['railgun','torpedo','pixiedust','sonicboom','ripple','wireframe'])test(`${mode} paints after the spring stops and eventually stops scheduling`,async({page})=>{
+ await start(page,{steadyCursor:false,vfx:mode,animationLength:0,highlightLifetime:.5});await move(page,250);
+ const ink=()=>page.locator('canvas').evaluate((c:HTMLCanvasElement)=>c.getContext('2d')!.getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0));
+ await expect.poll(ink).toBe(true);
+ await page.waitForTimeout(100);expect(await ink()).toBe(true);
+ await expect(page.locator('.cursors-layer')).not.toHaveClass(/neovide-cursor-owned/);
+ await expect.poll(ink).toBe(false);
+ const frames=await page.evaluate(()=>(window as any).__NEOVIDE_CURSOR__.stats.frames);
+ await page.waitForTimeout(100);expect(await page.evaluate(()=>(window as any).__NEOVIDE_CURSOR__.stats.frames)).toBe(frames);
+});
+test('steady cursor ignores native blink opacity without changing its settled appearance',async({page})=>{
+ await start(page,{steadyCursor:true,vfx:'none'});await move(page,250);await page.waitForTimeout(900);
+ const pixels=()=>page.locator('canvas').evaluate((c:HTMLCanvasElement)=>c.toDataURL());const before=await pixels();
+ await page.locator('.cursors-layer').evaluate((e:HTMLElement)=>e.style.opacity='0');await page.waitForTimeout(50);
+ expect(await pixels()).toBe(before);await expect(page.locator('.cursors-layer')).toHaveClass(/neovide-cursor-owned/);
+ await page.locator('textarea').dispatchEvent('compositionstart');await expect(page.locator('.cursors-layer')).not.toHaveClass(/neovide-cursor-owned/);
+});
+test('active combined tails clear immediately on composition and do not leak after dispose',async({page})=>{
+ await start(page,{vfx:['railgun','ripple'],particleLifetime:2});await move(page,300);await page.waitForTimeout(50);
+ await page.locator('textarea').dispatchEvent('compositionstart');
+ expect(await page.locator('canvas').evaluate((c:HTMLCanvasElement)=>c.getContext('2d')!.getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0))).toBe(false);
+ await page.evaluate(()=>(window as any).__NEOVIDE_CURSOR__.dispose());await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+test('cursor shape change still highlights when typing animation is disabled',async({page})=>{
+ await start(page,{steadyCursor:false,vfx:'ripple',animateTyping:false,animationLength:0,highlightLifetime:.5});
+ await page.locator('.cursor').evaluate((e:HTMLElement)=>e.style.width='2px');await page.waitForTimeout(80);
+ expect(await page.locator('canvas').evaluate((c:HTMLCanvasElement)=>c.getContext('2d')!.getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0))).toBe(true);
+});
+
+for(const steadyCursor of [true,false])test(`native expand blinking cannot alter effect geometry (steady=${steadyCursor})`,async({page})=>{
+ await start(page,{steadyCursor,vfx:'ripple',highlightLifetime:.6,animationLength:0});
+ await page.addStyleTag({content:'@keyframes native-expand {0%,20%{transform:scaleY(1)} 70%,100%{transform:scaleY(0)}} .cursor-expand>.cursor{animation:native-expand .4s ease-in-out infinite}'});
+ await page.locator('.cursors-layer').evaluate(e=>e.classList.add('cursor-expand'));await move(page,300);
+ await page.waitForTimeout(300);
+ const ink=()=>page.locator('canvas').evaluate((c:HTMLCanvasElement)=>c.getContext('2d')!.getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0));
+ expect(await ink()).toBe(true);await page.waitForTimeout(800);
+ expect(await ink()).toBe(steadyCursor);
+ const frames=await page.evaluate(()=>(window as any).__NEOVIDE_CURSOR__.stats.frames);
+ await page.waitForTimeout(150);expect(await page.evaluate(()=>(window as any).__NEOVIDE_CURSOR__.stats.frames)).toBe(frames);
+ if(steadyCursor)await expect(page.locator('.cursors-layer')).toHaveClass(/neovide-cursor-owned/);
 });

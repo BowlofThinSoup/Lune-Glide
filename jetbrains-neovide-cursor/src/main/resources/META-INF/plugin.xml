@@ -1,16 +1,18 @@
 <idea-plugin url="https://github.com/BowlofThinSoup/Lune-Glide">
   <id>dev.lune.neovide-cursor</id>
   <name>Lune Glide</name>
-  <version>0.1.5</version>
+  <version>0.2.0</version>
   <vendor url="https://github.com/BowlofThinSoup">lune</vendor>
   <description><![CDATA[
     Neovide-style four-corner spring cursor animation for IntelliJ IDEA.
-    Supports multiple carets, configurable stretch and motion duration, and a steady cursor without blinking or fading.
+    Supports six combinable Neovide cursor effects, multiple carets, configurable stretch and motion duration, and a steady cursor without blinking or fading.
     Configure under Settings → Editor → Lune Glide.
     原生 JetBrains 光标动画插件，支持四角弹簧拖尾、多光标和一键关闭，无需修改 IDE 安装文件。
   ]]></description>
   <change-notes><![CDATA[
     <ul>
+      <li>Add Railgun, Torpedo, Pixiedust, Sonic Boom, Ripple and Wireframe with original particle trajectories and finishing animation.</li>
+      <li>Combine modes and adjust opacity, lifetime, density, speed, phase and curl.</li>
       <li>Fix invisible cursors after enabling IdeaVim or switching modes by preserving native caret colors.</li>
       <li>Keep the same cursor color and opacity during movement and at rest, without blinking, by default.</li>
       <li>Stop the animation timer when movement settles; no idle animation loop.</li>
