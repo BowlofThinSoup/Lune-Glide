@@ -1,0 +1,1 @@
+Experimental API method com.intellij.openapi.editor.Editor.getStickyLinesPanelHeight() : int is invoked in dev.lune.cursor.EditorSession$1.executePaint(Component, Graphics2D) : void. This method can be changed in a future release leading to incompatibilities

@@ -1,7 +1,7 @@
 <idea-plugin url="https://github.com/BowlofThinSoup/Lune-Glide">
   <id>dev.lune.neovide-cursor</id>
   <name>Lune Glide</name>
-  <version>0.2.0</version>
+  <version>0.2.1</version>
   <vendor url="https://github.com/BowlofThinSoup">lune</vendor>
   <description><![CDATA[
     Neovide-style four-corner spring cursor animation for IntelliJ IDEA.
@@ -11,12 +11,9 @@
   ]]></description>
   <change-notes><![CDATA[
     <ul>
-      <li>Add Railgun, Torpedo, Pixiedust, Sonic Boom, Ripple and Wireframe with original particle trajectories and finishing animation.</li>
-      <li>Combine modes and adjust opacity, lifetime, density, speed, phase and curl.</li>
-      <li>Fix invisible cursors after enabling IdeaVim or switching modes by preserving native caret colors.</li>
-      <li>Keep the same cursor color and opacity during movement and at rest, without blinking, by default.</li>
-      <li>Stop the animation timer when movement settles; no idle animation loop.</li>
-      <li>Disable Steady cursor in settings to use native blinking again. Native editor blink preferences are unchanged.</li>
+      <li>Remove Internal API usage flagged by Marketplace: initialize through editor lifecycle events and measure short carets with standard font metrics.</li>
+      <li>Preserve native caret height, positioning, zoom and IdeaVim behavior; retain all six cursor effects.</li>
+      <li>Add a release verification gate that rejects Internal API usage.</li>
     </ul>
   ]]></change-notes>
   <idea-version since-build="262" until-build="262.*"/>
@@ -29,7 +26,6 @@
       displayName="Lune Glide" instance="dev.lune.cursor.CursorConfigurable"/>
   </extensions>
   <applicationListeners>
-    <listener class="dev.lune.cursor.PluginLifecycle" topic="com.intellij.ide.AppLifecycleListener"/>
     <listener class="dev.lune.cursor.PluginLifecycle" topic="com.intellij.ide.plugins.DynamicPluginListener"/>
   </applicationListeners>
   <actions>

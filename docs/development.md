@@ -54,3 +54,8 @@ python3 scripts/build.py --test --idea-home "/Applications/IntelliJ IDEA.app/Con
 安装包只包含本插件代码、描述符、图标和 MIT 声明，不包含测试类或 JetBrains SDK。测试结果见 [IDEA 验证记录](../jetbrains-neovide-cursor/docs/verification.md)。Neovide 源码引用和 MIT 原文随 JAR 放在 `META-INF/THIRD_PARTY_NOTICES.md`。
 
 运行 `python3 scripts/smoke.py --performance` 测量生产弹簧与 Java2D 离屏绘制成本，并验证真实无界面 IDEA 的空闲计时器和编辑器释放。可选 `--gui` 使用独立图形配置，需要该配置完成正常许可证初始化；当前本机未取得此路径的性能数据。测量结果与边界见 [性能报告](../docs/performance/README.md)。
+
+
+## JetBrains release API gate
+
+After building the IDEA ZIP, run `python3 jetbrains-neovide-cursor/scripts/verify.py --verifier /path/to/verifier-cli.jar`. Internal API usage blocks release even when the verifier says Compatible. Review any Experimental API findings separately. See [0.2.1 verification](../jetbrains-neovide-cursor/docs/verification-0.2.1/README.md).

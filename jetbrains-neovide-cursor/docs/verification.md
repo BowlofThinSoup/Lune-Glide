@@ -1,5 +1,7 @@
 # Verification — 2026-10-25
 
+Latest: [0.2.1 Internal API migration and release gate](verification-0.2.1/README.md). The following sections describe historical versions.
+
 ## 0.1.2 native caret size fix — 2026-11-02
 
 User reported a short native caret becoming larger during movement and smaller again at rest. `EditorSession.rect` used the full line height and line origin, while build 262's native painter uses `EditorView.getCaretHeight()` and subtracts `getTopOverhang()` when full-line-height carets are disabled. Animation now uses the same metrics. DEFAULT BAR width also includes the native editor font scale; explicit BAR thickness semantics remain unchanged.

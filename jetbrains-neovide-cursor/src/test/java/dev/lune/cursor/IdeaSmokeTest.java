@@ -21,9 +21,9 @@ public final class IdeaSmokeTest implements ApplicationStarter {
         EditorFactory factory=EditorFactory.getInstance();
         Editor editor=factory.createEditor(factory.createDocument("alpha\n\t中文 beta\n"),null,EditorKind.MAIN_EDITOR);
         try {
-          CursorService service=CursorService.getInstance();service.attach(editor);
+          CursorService service=CursorService.getInstance();
           Map<?,?> sessions=field(service,"sessions");
-          CoreTest.check(sessions.containsKey(editor),"main editor must attach");
+          CoreTest.check(sessions.containsKey(editor),"editorFactoryListener must initialize and attach without appStarted or explicit attach");
           Object session=sessions.get(editor);
           Caret primary=editor.getCaretModel().getPrimaryCaret();
           CaretVisualAttributes original=primary.getVisualAttributes();
@@ -75,8 +75,9 @@ public final class IdeaSmokeTest implements ApplicationStarter {
       var restore=session.getClass().getDeclaredMethod("restore",Caret.class,type);restore.setAccessible(true);
       CursorSettings.getInstance().getState().movingBlock=false;
       settings.setBlockCursor(false);impl.setInsertMode(true);
-      editor.getColorsScheme().setLineSpacing(1.8f);impl.reinitSettings();
       caret.moveToOffset(2);
+      for(float size:new float[]{12f,16.5f,24f})for(float lineSpacing:new float[]{.8f,1f,1.35f,1.8f}) {
+      impl.setFontSize(size);editor.getColorsScheme().setLineSpacing(lineSpacing);impl.reinitSettings();
       for(boolean full:new boolean[]{false,true}) {
         settings.setFullLineHeightCursor(full);
         for(var shape:new CaretVisualAttributes.Shape[]{CaretVisualAttributes.Shape.DEFAULT,CaretVisualAttributes.Shape.BAR,
@@ -86,7 +87,7 @@ public final class IdeaSmokeTest implements ApplicationStarter {
           double nativeHeight=impl.getView().getCaretHeight();
           double nativeY=editor.visualPositionToPoint2D(caret.getVisualPosition()).getY()
             -(full?0:impl.getView().getTopOverhang());
-          if(!full)CoreTest.check(nativeHeight<editor.getLineHeight(),"fixture must distinguish short caret from full line");
+          if(!full && lineSpacing>1)CoreTest.check(nativeHeight<editor.getLineHeight(),"fixture must distinguish short caret from full line");
           if(shape==CaretVisualAttributes.Shape.UNDERSCORE) {
             double h=Math.max(1,(int)(nativeHeight*.25f));nativeY+=nativeHeight-h;nativeHeight=h;
           }
@@ -98,6 +99,7 @@ public final class IdeaSmokeTest implements ApplicationStarter {
           CoreTest.check(r.equals(rect.invoke(session,caret,track)),"hiding native caret must preserve animation dimensions");
           restore.invoke(session,caret,track);
         }
+      }
       }
       caret.setVisualAttributes(CaretVisualAttributes.getDefault());
       impl.setFontSize(fontSize*1.5f);

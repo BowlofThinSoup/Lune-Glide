@@ -172,12 +172,16 @@ final class EditorSession implements Disposable {
     Point2D p=editor.visualPositionToPoint2D(caret.getVisualPosition());
     double width=cellWidth(caret),height=editor.getLineHeight(),y=p.getY();
     float editorScale=1;
-    // Match build 262's EditorPainter: line spacing is not part of a short native caret.
-    if(editor instanceof EditorImpl impl) {
-      height=impl.getView().getCaretHeight();
-      if(!editor.getSettings().isFullLineHeightCursor())y-=impl.getView().getTopOverhang();
-      editorScale=impl.getScale();
+    // Short carets use the font's natural height, centered within the editor line.
+    // Java integer division preserves the native rounding for odd/negative spacing.
+    if(!editor.getSettings().isFullLineHeightCursor()) {
+      int fontHeight=content.getFontMetrics(editor.getColorsScheme().getFont(EditorFontType.PLAIN)).getHeight();
+      int extra=editor.getLineHeight()-fontHeight;
+      y+=extra-extra/2;
+      height=fontHeight;
     }
+    // getScale is public in the supported SDK; no EditorView/private metrics access.
+    if(editor instanceof EditorImpl impl)editorScale=impl.getScale();
     var shape=a.getShape();boolean defaultShape=shape==CaretVisualAttributes.Shape.DEFAULT;
     if(defaultShape)shape=editor.isInsertMode()!=editor.getSettings().isBlockCursor()
       ? CaretVisualAttributes.Shape.BAR : CaretVisualAttributes.Shape.BLOCK;

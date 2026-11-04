@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — IntelliJ IDEA (2026-11-04)
+
+- Removed five Internal API usages reported by JetBrains Marketplace: the app-started callback and EditorView caret metrics.
+- Initialize through editor creation and dynamic plugin loading; calculate short-caret height and positioning using standard font metrics.
+- Added 96 native geometry comparisons across font sizes and line spacing, plus automatic editor attachment coverage.
+- Added `jetbrains-neovide-cursor/scripts/verify.py` to reject incompatible builds and Internal API usage before submission.
+- VS Code remains at 0.2.0.
+
 ## 0.2.0 — unreleased
 
 - Ported all six Neovide 0.16.2 cursor effects to both plugins: Railgun, Torpedo, Pixiedust, Sonic Boom, Ripple and Wireframe.
